@@ -207,3 +207,15 @@ td:nth-child(3) {
   padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px;
 }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+
+.lang-select {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
