@@ -335,3 +335,23 @@ document.getElementById('outflowForm').addEventListener('submit', async (e) => {
 });
 
 loadData();
+
+let currentLang = localStorage.getItem('fs_lang') || 'vi';
+const t = (key) => (window.CF_I18N?.[currentLang]?.[key]) || (window.CF_I18N?.vi?.[key]) || key;
+
+function applyLanguage() {
+  document.documentElement.lang = currentLang;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  const langSel = document.getElementById('langSelect');
+  if (langSel) langSel.value = currentLang;
+  render(); // Cập nhật lại tiêu đề động, biểu đồ và trạng thái bảng
+}
+
+document.getElementById('langSelect')?.addEventListener('change', (e) => {
+  currentLang = e.target.value;
+  localStorage.setItem('fs_lang', currentLang);
+  applyLanguage();
+});
+
