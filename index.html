@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CashflowSmart — Quản lý Dòng tiền | FinanceSmart Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- SIDEBAR TRÁI -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">F</div>
+        <div class="brand-text">
+          <div class="brand-name">FinanceSmart</div>
+          <div class="brand-sub">CashflowSmart</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-icon">📊</span> Tổng quan dòng tiền
+        </button>
+        <button class="nav-item" data-view="outflows">
+          <span class="nav-icon">🧾</span> Chi phí nội bộ
+        </button>
+        <div class="nav-divider">HỆ SINH THÁI</div>
+        <a class="nav-item" href="https://ar.financesmart-money.com" target="_blank">
+          <span class="nav-icon">📥</span> ARSmart (Thu nợ)
+        </a>
+        <a class="nav-item" href="https://ap.financesmart-money.com" target="_blank">
+          <span class="nav-icon">📤</span> APSmart (Trả nợ)
+        </a>
+        <a class="nav-item" href="https://legal.financesmart-money.com" target="_blank">
+          <span class="nav-icon">⚖️</span> LegalSmart (Pháp lý)
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="promo-badge">
+          <div class="promo-title">✨ Đặc quyền Hệ sinh thái</div>
+          <div class="promo-desc">Tự động gom ARSmart, APSmart & LegalSmart</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- KHU VỰC CHÍNH -->
+    <main class="main-content">
+      <!-- HEADER -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <!-- MODULE SWITCHER (9 CHẤM) -->
+          <div class="switcher-wrapper">
+            <button class="icon-btn" id="moduleSwitcherBtn" title="Chuyển phân hệ">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/>
+                <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+                <circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/>
+              </svg>
+            </button>
+            <div class="switcher-dropdown" id="moduleSwitcherMenu">
+              <div class="switcher-title">Chuyển phân hệ nhanh</div>
+              <a href="https://hub.financesmart-money.com" class="switcher-item">🏠 FinanceSmart Hub</a>
+              <a href="https://ar.financesmart-money.com" class="switcher-item">📥 ARSmart — Tiền vào</a>
+              <a href="https://ap.financesmart-money.com" class="switcher-item">📤 APSmart — Tiền ra</a>
+              <a href="https://legal.financesmart-money.com" class="switcher-item">⚖️ LegalSmart — Tiền kẹt</a>
+              <a href="#" class="switcher-item active">💧 CashflowSmart — Dòng tiền</a>
+            </div>
+          </div>
+
+          <div class="mode-tabs">
+            <button class="mode-tab active" data-mode="7d">Tức thời / 7 ngày</button>
+            <button class="mode-tab" data-mode="30d">Dự báo 30 ngày</button>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <span class="live-pill" id="lastUpdatedLabel">● Đang tải...</span>
+          <label class="toggle-wrap" title="Loại trừ các hóa đơn AR quá hạn khỏi dòng tiền dự kiến">
+            <input type="checkbox" id="conservativeToggle" />
+            <span>Kịch bản thận trọng</span>
+          </label>
+        </div>
+      </header>
+
+      <!-- VIEW: DASHBOARD -->
+      <section id="view-dashboard" class="view-section active">
+        <div class="page-head">
+          <div>
+            <h1 id="pageTitle">CashflowSmart — Tình trạng dòng tiền tức thời</h1>
+            <p class="tagline">Tiền vào, tiền ra, tiền kẹt — Rõ trong 3 giây.</p>
+          </div>
+          <button class="btn btn-primary" id="openAddOutflowBtn">+ Thêm chi phí nội bộ</button>
+        </div>
+
+        <!-- THANH CẢNH BÁO -->
+        <div class="alert-bar" id="cashAlertBar">
+          <span id="cashAlertText">Đang phân tích dữ liệu dòng tiền...</span>
+        </div>
+
+        <!-- 4 THẺ KPI -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Số dư tiền mặt hiện tại</span>
+              <button class="edit-icon-btn" id="editBalanceBtn" title="Cập nhật số dư">✏️</button>
+            </div>
+            <div class="kpi-value" id="kpiOpening">0 đ</div>
+            <div class="kpi-sub">Tiền mặt & Ngân hàng thực tế</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label" id="labelCashIn">+ Tiền vào dự kiến</span>
+            </div>
+            <div class="kpi-value text-green" id="kpiCashIn">+ 0 đ</div>
+            <div class="kpi-sub" id="subCashIn">Từ ARSmart</div>
+            <div class="frozen-pill" id="frozenBadge">
+              🔒 Đang kẹt ở LegalSmart: <strong id="kpiFrozen">0 đ</strong>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label" id="labelCashOut">- Tiền ra dự kiến</span>
+            </div>
+            <div class="kpi-value text-red" id="kpiCashOut">- 0 đ</div>
+            <div class="kpi-sub" id="subCashOut">APSmart: 0 đ | Nội bộ: 0 đ</div>
+          </div>
+
+          <div class="kpi-card highlight" id="kpiClosingCard">
+            <div class="kpi-top">
+              <span class="kpi-label">= Dự kiến cuối kỳ</span>
+              <span class="status-badge" id="closingStatusBadge">An toàn</span>
+            </div>
+            <div class="kpi-value" id="kpiClosing">0 đ</div>
+            <div class="kpi-sub" id="subClosing">Dòng tiền ròng dự phóng</div>
+          </div>
+        </div>
+
+        <!-- BIỂU ĐỒ + HÀNH ĐỘNG GỢI Ý -->
+        <div class="content-grid">
+          <div class="card chart-card">
+            <div class="card-header">
+              <h2 id="chartTitle">Biểu đồ Dòng tiền 7 ngày tới</h2>
+            </div>
+            <div class="chart-container">
+              <canvas id="cashflowChart"></canvas>
+            </div>
+          </div>
+
+          <div class="card actions-card">
+            <div class="card-header">
+              <h2>Hành động ưu tiên</h2>
+            </div>
+            <div id="actionList" class="action-list"></div>
+          </div>
+        </div>
+
+        <!-- 2 BẢNG CHI TIẾT -->
+        <div class="tables-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Tiền vào dự kiến (ARSmart)</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Khách hàng</th>
+                    <th>Số HĐ</th>
+                    <th>Đến hạn</th>
+                    <th class="text-right">Số tiền</th>
+                    <th>Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody id="tableCashIn"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Tiền ra dự kiến (APSmart & Nội bộ)</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Đối tác / Mục chi</th>
+                    <th>Nguồn</th>
+                    <th>Đến hạn</th>
+                    <th class="text-right">Số tiền</th>
+                    <th>Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody id="tableCashOut"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: QUẢN LÝ CHI PHÍ NỘI BỘ -->
+      <section id="view-outflows" class="view-section">
+        <div class="page-head">
+          <div>
+            <h1>Chi phí nội bộ (Ngoài APSmart)</h1>
+            <p class="tagline">Nhập các khoản lương, mặt bằng, thuế, chi phí cố định để tính đúng dòng tiền ra.</p>
+          </div>
+          <button class="btn btn-primary" id="openAddOutflowBtn2">+ Thêm chi phí</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Danh mục</th>
+                  <th>Diễn giải</th>
+                  <th>Ngày dự kiến</th>
+                  <th class="text-right">Số tiền</th>
+                  <th>Trạng thái</th>
+                  <th class="text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="tableInternalOutflows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL CẬP NHẬT SỐ DƯ -->
+  <div class="modal-backdrop" id="balanceModal">
+    <div class="modal">
+      <h3>Cập nhật số dư tiền mặt thực tế</h3>
+      <form id="balanceForm">
+        <label>Số dư hiện tại (VND)</label>
+        <input type="number" id="inputBalance" required min="0" step="1000" />
+        <label>Ngưỡng cảnh báo an toàn (VND)</label>
+        <input type="number" id="inputThreshold" required min="0" step="1000" />
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close="balanceModal">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu số dư</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL THÊM CHI PHÍ NỘI BỘ -->
+  <div class="modal-backdrop" id="outflowModal">
+    <div class="modal">
+      <h3>Thêm khoản chi phí nội bộ</h3>
+      <form id="outflowForm">
+        <label>Danh mục</label>
+        <select id="outflowCategory">
+          <option value="salary">Lương nhân sự</option>
+          <option value="rent">Thuê mặt bằng / Văn phòng</option>
+          <option value="tax">Thuế & Nghĩa vụ nhà nước</option>
+          <option value="other">Chi phí vận hành khác</option>
+        </select>
+        <label>Diễn giải</label>
+        <input type="text" id="outflowDesc" required placeholder="VD: Chi lương tháng 12" />
+        <label>Số tiền (VND)</label>
+        <input type="number" id="outflowAmount" required min="1" step="1000" />
+        <label>Ngày dự kiến chi</label>
+        <input type="date" id="outflowDate" required />
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close="outflowModal">Hủy</button>
+          <button type="submit" class="btn btn-primary">Thêm khoản chi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
