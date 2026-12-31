@@ -171,9 +171,24 @@ h1 { font-size: 22px; color: var(--navy); font-weight: 700; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); color: var(--muted); font-weight: 600; font-size: 12px; }
 td { padding: 10px 8px; border-bottom: 1px solid #f1f5f9; }
-.text-right { text-align: right; }
+.text-right {
+  text-align: right;
+  white-space: nowrap;
+}
 
-.tag { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 12px; display: inline-block; }
+.tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 12px;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* Giữ ngày đến hạn (cột 3) không bị gãy dòng */
+td:nth-child(3) {
+  white-space: nowrap;
+}
 .tag-overdue { background: #fef2f2; color: var(--red); }
 .tag-today { background: #fffbeb; color: #b45309; }
 .tag-upcoming { background: #e0f2fe; color: var(--blue); }
