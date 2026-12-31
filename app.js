@@ -4,6 +4,16 @@ const SUPABASE_ANON_KEY = 'YOUR_ANON_KEY';
 const isConfigured = !SUPABASE_URL.includes('YOUR_PROJECT_REF');
 const sb = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
+// === ĐA NGÔN NGỮ (6 NGÔN NGỮ) ===
+let currentLang = localStorage.getItem('fs_lang') || 'vi';
+const t = (key, vars = {}) => {
+  let str = (window.CF_I18N?.[currentLang]?.[key]) || (window.CF_I18N?.vi?.[key]) || key;
+  Object.entries(vars).forEach(([k, v]) => {
+    str = str.replace(`{${k}}`, v);
+  });
+  return str;
+};
+
 // State ứng dụng
 let state = {
   mode: '7d', // '7d' | '30d'
@@ -27,6 +37,28 @@ const addDays = (days) => {
   d.setDate(d.getDate() + days);
   return d.toISOString().split('T')[0];
 };
+
+function applyLanguage() {
+  document.documentElement.lang = currentLang;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  const langSel = document.getElementById('langSelect');
+  if (langSel) langSel.value = currentLang;
+  updateStatusLabel();
+  render();
+}
+
+function updateStatusLabel() {
+  const el = document.getElementById('lastUpdatedLabel');
+  if (!el) return;
+  if (!isConfigured) {
+    el.textContent = t('demo_mode');
+  } else {
+    const time = new Date(state.settings.updated_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    el.textContent = t('updated_at', { time });
+  }
+}
 
 // Dữ liệu mẫu khi chưa cấu hình Supabase key
 function getDemoData() {
@@ -53,8 +85,7 @@ async function loadData() {
     const demo = getDemoData();
     state.events = demo.events;
     state.internalOutflows = demo.internal;
-    document.getElementById('lastUpdatedLabel').textContent = '● Chế độ Demo (Chưa gắn Key)';
-    render();
+    applyLanguage();
     return;
   }
 
@@ -74,19 +105,15 @@ async function loadData() {
     if (setRes.data) state.settings = setRes.data;
     state.events = evRes.data || [];
     state.internalOutflows = outRes.data || [];
-
-    const t = new Date(state.settings.updated_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-    document.getElementById('lastUpdatedLabel').textContent = `● Cập nhật lúc ${t}`;
   } catch (err) {
     console.error('Lỗi tải dữ liệu:', err);
   }
-  render();
+  applyLanguage();
 }
 
 function render() {
   const daysLimit = state.mode === '7d' ? 7 : 30;
   const limitDate = addDays(daysLimit);
-
   const isInRange = (d) => !d || d <= limitDate;
 
   let cashInList = state.events.filter(e => e.flow_type === 'IN' && isInRange(e.due_date));
@@ -104,18 +131,16 @@ function render() {
   const opening = Number(state.settings.current_balance || 0);
   const closing = opening + totalIn - totalOut;
 
-  // Cập nhật tiêu đề & KPI
-  document.getElementById('pageTitle').textContent =
-    state.mode === '7d' ? 'CashflowSmart — Tình trạng dòng tiền tức thời' : 'CashflowSmart — Dự báo dòng tiền 30 ngày';
-  document.getElementById('chartTitle').textContent =
-    state.mode === '7d' ? 'Biểu đồ Dòng tiền 7 ngày tới' : 'Biểu đồ Dòng tiền theo tuần (30 ngày)';
+  // Cập nhật tiêu đề & KPI theo ngôn ngữ hiện tại
+  document.getElementById('pageTitle').textContent = state.mode === '7d' ? t('page_title_7d') : t('page_title_30d');
+  document.getElementById('chartTitle').textContent = state.mode === '7d' ? t('chart_title_7d') : t('chart_title_30d');
 
   document.getElementById('kpiOpening').textContent = fmt(opening);
   document.getElementById('kpiCashIn').textContent = `+ ${fmt(totalIn)}`;
-  document.getElementById('subCashIn').textContent = `${cashInList.length} hóa đơn từ ARSmart`;
+  document.getElementById('subCashIn').textContent = t('sub_cash_in', { n: cashInList.length });
   document.getElementById('kpiFrozen').textContent = fmt(totalFrozen);
   document.getElementById('kpiCashOut').textContent = `- ${fmt(totalOut)}`;
-  document.getElementById('subCashOut').textContent = `APSmart: ${fmtShort(totalOutAP)} | Nội bộ: ${fmtShort(totalOutInternal)}`;
+  document.getElementById('subCashOut').textContent = t('sub_cash_out', { ap: fmtShort(totalOutAP), internal: fmtShort(totalOutInternal) });
 
   const closingEl = document.getElementById('kpiClosing');
   closingEl.textContent = (closing >= 0 ? '+ ' : '') + fmt(closing);
@@ -127,17 +152,17 @@ function render() {
   const threshold = Number(state.settings.low_balance_threshold || 0);
 
   if (closing < 0) {
-    badge.textContent = 'Thiếu hụt'; badge.className = 'status-badge danger';
+    badge.textContent = t('status_danger'); badge.className = 'status-badge danger';
     alertBar.className = 'alert-bar danger';
-    alertText.textContent = `⚠️ Cảnh báo thiếu hụt: Dự kiến âm ${fmt(Math.abs(closing))}. Cần ưu tiên thu hồi nợ ARSmart hoặc thương lượng giãn nợ APSmart ngay.`;
+    alertText.textContent = t('alert_danger', { closing: fmt(Math.abs(closing)) });
   } else if (closing < threshold) {
-    badge.textContent = 'Sát ngưỡng'; badge.className = 'status-badge';
+    badge.textContent = t('status_warn'); badge.className = 'status-badge';
     alertBar.className = 'alert-bar';
-    alertText.textContent = `⚡ Lưu ý: Số dư cuối kỳ (${fmt(closing)}) thấp hơn ngưỡng an toàn (${fmt(threshold)}).`;
+    alertText.textContent = t('alert_warn', { closing: fmt(closing), threshold: fmt(threshold) });
   } else {
-    badge.textContent = 'Dương an toàn'; badge.className = 'status-badge';
+    badge.textContent = t('status_safe'); badge.className = 'status-badge';
     alertBar.className = 'alert-bar safe';
-    alertText.textContent = `✅ Dòng tiền an toàn: Số dư dự kiến còn lại ${fmt(closing)} (chưa tính ${fmt(totalFrozen)} đang kẹt ở LegalSmart).`;
+    alertText.textContent = t('alert_safe', { closing: fmt(closing), frozen: fmt(totalFrozen) });
   }
 
   renderTables(cashInList, cashOutList);
@@ -147,28 +172,28 @@ function render() {
 }
 
 function tagHtml(status) {
-  if (status === 'overdue') return '<span class="tag tag-overdue">Quá hạn</span>';
-  if (status === 'due_today') return '<span class="tag tag-today">Hôm nay</span>';
-  return '<span class="tag tag-upcoming">Sắp hạn</span>';
+  if (status === 'overdue') return `<span class="tag tag-overdue">${t('tag_overdue')}</span>`;
+  if (status === 'due_today') return `<span class="tag tag-today">${t('tag_today')}</span>`;
+  return `<span class="tag tag-upcoming">${t('tag_upcoming')}</span>`;
 }
 
 function renderTables(inList, outList) {
   document.getElementById('tableCashIn').innerHTML = inList.length
     ? inList.map(e => `<tr><td>${e.party_name}</td><td>${e.ref_code}</td><td>${e.due_date || '-'}</td><td class="text-right"><strong>${fmt(e.amount)}</strong></td><td>${tagHtml(e.status_tag)}</td></tr>`).join('')
-    : '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">Không có khoản thu trong kỳ</td></tr>';
+    : `<tr><td colspan="5" style="text-align:center;color:#94a3b8;">${t('empty_in')}</td></tr>`;
 
   document.getElementById('tableCashOut').innerHTML = outList.length
     ? outList.map(e => `<tr><td>${e.party_name}</td><td>${e.source_module}</td><td>${e.due_date || '-'}</td><td class="text-right"><strong>${fmt(e.amount)}</strong></td><td>${tagHtml(e.status_tag)}</td></tr>`).join('')
-    : '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">Không có khoản chi trong kỳ</td></tr>';
+    : `<tr><td colspan="5" style="text-align:center;color:#94a3b8;">${t('empty_out')}</td></tr>`;
 }
 
 function renderActions(inList, outList, frozenList) {
   const topIn = [...inList].sort((a, b) => b.amount - a.amount).slice(0, 2);
   const topOut = [...outList].sort((a, b) => b.amount - a.amount).slice(0, 2);
   const items = [
-    ...topIn.map(e => `<div class="action-item"><div><div class="action-title">Thu nợ: ${e.party_name}</div><div class="action-meta">ARSmart • ${e.ref_code}</div></div><div class="action-amount text-green">${fmtShort(e.amount)}</div></div>`),
-    ...topOut.map(e => `<div class="action-item"><div><div class="action-title">Cân đối chi: ${e.party_name}</div><div class="action-meta">${e.source_module} • Hạn ${e.due_date}</div></div><div class="action-amount text-red">${fmtShort(e.amount)}</div></div>`),
-    ...frozenList.slice(0, 1).map(e => `<div class="action-item"><div><div class="action-title">Đang kẹt: ${e.party_name}</div><div class="action-meta">LegalSmart • ${e.ref_code}</div></div><div class="action-amount" style="color:#d97706;">${fmtShort(e.amount)}</div></div>`)
+    ...topIn.map(e => `<div class="action-item"><div><div class="action-title">${t('act_collect', { name: e.party_name })}</div><div class="action-meta">ARSmart • ${e.ref_code}</div></div><div class="action-amount text-green">${fmtShort(e.amount)}</div></div>`),
+    ...topOut.map(e => `<div class="action-item"><div><div class="action-title">${t('act_pay', { name: e.party_name })}</div><div class="action-meta">${e.source_module} • ${t('due_prefix', { date: e.due_date })}</div></div><div class="action-amount text-red">${fmtShort(e.amount)}</div></div>`),
+    ...frozenList.slice(0, 1).map(e => `<div class="action-item"><div><div class="action-title">${t('act_frozen', { name: e.party_name })}</div><div class="action-meta">LegalSmart • ${e.ref_code}</div></div><div class="action-amount" style="color:#d97706;">${fmtShort(e.amount)}</div></div>`)
   ];
   document.getElementById('actionList').innerHTML = items.join('');
 }
@@ -203,7 +228,7 @@ function renderChart(totalIn, totalOut, closing) {
   state.chart = new Chart(ctx, {
     type: 'bar',
     data: {
-      labels: ['Tiền vào (ARSmart)', 'Tiền ra (AP + Nội bộ)', 'Dự kiến cuối kỳ'],
+      labels: [t('chart_in'), t('chart_out'), t('chart_closing')],
       datasets: [{
         data: [totalIn, totalOut, Math.max(closing, 0)],
         backgroundColor: ['#10b981', '#ef4444', closing >= 0 ? '#0284c7' : '#991b1b'],
@@ -224,7 +249,7 @@ function renderChart(totalIn, totalOut, closing) {
 }
 
 function renderInternalView() {
-  const mapCat = { salary: 'Lương', rent: 'Mặt bằng', tax: 'Thuế', other: 'Khác' };
+  const mapCat = { salary: t('cat_salary'), rent: t('cat_rent'), tax: t('cat_tax'), other: t('cat_other') };
   document.getElementById('tableInternalOutflows').innerHTML = state.internalOutflows.length
     ? state.internalOutflows.map(r => `
       <tr>
@@ -232,14 +257,14 @@ function renderInternalView() {
         <td>${r.description}</td>
         <td>${r.due_date}</td>
         <td class="text-right"><strong>${fmt(r.amount)}</strong></td>
-        <td><span class="tag tag-upcoming">${r.status === 'paid' ? 'Đã chi' : 'Kế hoạch'}</span></td>
-        <td class="text-right"><button class="btn btn-secondary" onclick="deleteOutflow('${r.id}')">Xóa</button></td>
+        <td><span class="tag tag-upcoming">${r.status === 'paid' ? t('status_paid') : t('status_planned')}</span></td>
+        <td class="text-right"><button class="btn btn-secondary" onclick="deleteOutflow('${r.id}')">${t('btn_delete')}</button></td>
       </tr>`).join('')
-    : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;">Chưa có khoản chi nội bộ nào</td></tr>';
+    : `<tr><td colspan="6" style="text-align:center;color:#94a3b8;">${t('empty_internal')}</td></tr>`;
 }
 
 window.deleteOutflow = async (id) => {
-  if (!confirm('Xóa khoản chi này?')) return;
+  if (!confirm(t('confirm_delete'))) return;
   if (isConfigured) await sb.from('cf_outflows').delete().eq('id', id);
   state.internalOutflows = state.internalOutflows.filter(x => x.id !== id);
   state.events = state.events.filter(x => !(x.source_module === 'Internal' && x.id === id));
@@ -247,6 +272,12 @@ window.deleteOutflow = async (id) => {
 };
 
 // === EVENT LISTENERS ===
+document.getElementById('langSelect')?.addEventListener('change', (e) => {
+  currentLang = e.target.value;
+  localStorage.setItem('fs_lang', currentLang);
+  applyLanguage();
+});
+
 document.querySelectorAll('.nav-item[data-view]').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.nav-item[data-view]').forEach(b => b.classList.remove('active'));
@@ -303,6 +334,7 @@ document.getElementById('balanceForm').addEventListener('submit', async (e) => {
     }, { onConflict: 'company_id' });
   }
   document.getElementById('balanceModal').classList.remove('open');
+  updateStatusLabel();
   render();
 });
 
@@ -335,23 +367,3 @@ document.getElementById('outflowForm').addEventListener('submit', async (e) => {
 });
 
 loadData();
-
-let currentLang = localStorage.getItem('fs_lang') || 'vi';
-const t = (key) => (window.CF_I18N?.[currentLang]?.[key]) || (window.CF_I18N?.vi?.[key]) || key;
-
-function applyLanguage() {
-  document.documentElement.lang = currentLang;
-  document.querySelectorAll('[data-i18n]').forEach(el => {
-    el.textContent = t(el.dataset.i18n);
-  });
-  const langSel = document.getElementById('langSelect');
-  if (langSel) langSel.value = currentLang;
-  render(); // Cập nhật lại tiêu đề động, biểu đồ và trạng thái bảng
-}
-
-document.getElementById('langSelect')?.addEventListener('change', (e) => {
-  currentLang = e.target.value;
-  localStorage.setItem('fs_lang', currentLang);
-  applyLanguage();
-});
-
