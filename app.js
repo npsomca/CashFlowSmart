@@ -1,11 +1,9 @@
-// === CẤU HÌNH SUPABASE (Điền thông tin project arsmart-db của bạn) ===
-const SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
-const SUPABASE_ANON_KEY = 'YOUR_ANON_KEY';
-const isConfigured = !SUPABASE_URL.includes('YOUR_PROJECT_REF');
-const sb = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+// === KẾT NỐI SUPABASE (Tự động dùng supabaseClient từ supabase-config.js chung của Hub) ===
+const sb = (typeof supabaseClient !== 'undefined' && supabaseClient) ? supabaseClient : null;
+const isConfigured = Boolean(sb);
 
 // === ĐA NGÔN NGỮ (6 NGÔN NGỮ) ===
-let currentLang = localStorage.getItem('fs_lang') || 'vi';
+let currentLang = localStorage.getItem('fs_lang') || localStorage.getItem('arsmart_lang') || 'vi';
 const t = (key, vars = {}) => {
   let str = (window.CF_I18N?.[currentLang]?.[key]) || (window.CF_I18N?.vi?.[key]) || key;
   Object.entries(vars).forEach(([k, v]) => {
@@ -18,7 +16,7 @@ const t = (key, vars = {}) => {
 let state = {
   mode: '7d', // '7d' | '30d'
   conservative: false,
-  settings: { current_balance: 415000000, low_balance_threshold: 100000000, updated_at: new Date().toISOString() },
+  settings: { current_balance: 0, low_balance_threshold: 100000000, updated_at: new Date().toISOString() },
   events: [],
   internalOutflows: [],
   companyId: null,
@@ -55,14 +53,15 @@ function updateStatusLabel() {
   if (!isConfigured) {
     el.textContent = t('demo_mode');
   } else {
-    const time = new Date(state.settings.updated_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    const time = new Date(state.settings.updated_at || Date.now()).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
     el.textContent = t('updated_at', { time });
   }
 }
 
-// Dữ liệu mẫu khi chưa cấu hình Supabase key
+// Dữ liệu mẫu fallback nếu chưa có supabase-config.js
 function getDemoData() {
   return {
+    settings: { current_balance: 415000000, low_balance_threshold: 100000000, updated_at: new Date().toISOString() },
     events: [
       { source_module: 'ARSmart', flow_type: 'IN', party_name: 'Công ty Nam Hải', ref_code: 'INV2026-002', due_date: addDays(-5), amount: 180000000, status_tag: 'overdue' },
       { source_module: 'ARSmart', flow_type: 'IN', party_name: 'Công ty Toàn Cầu', ref_code: 'INV2026-009', due_date: addDays(0), amount: 240000000, status_tag: 'due_today' },
@@ -83,6 +82,7 @@ function getDemoData() {
 async function loadData() {
   if (!isConfigured) {
     const demo = getDemoData();
+    state.settings = demo.settings;
     state.events = demo.events;
     state.internalOutflows = demo.internal;
     applyLanguage();
@@ -93,11 +93,13 @@ async function loadData() {
     const { data: { user } } = await sb.auth.getUser();
     if (user) {
       const { data: profile } = await sb.from('profiles').select('company_id').eq('id', user.id).single();
-      state.companyId = profile?.company_id;
+      state.companyId = profile?.company_id || null;
     }
 
     const [setRes, evRes, outRes] = await Promise.all([
-      sb.from('cf_settings').select('*').limit(1).maybeSingle(),
+      state.companyId
+        ? sb.from('cf_settings').select('*').eq('company_id', state.companyId).maybeSingle()
+        : sb.from('cf_settings').select('*').limit(1).maybeSingle(),
       sb.from('v_cashflow_events').select('*').order('due_date', { ascending: true }),
       sb.from('cf_outflows').select('*').order('due_date', { ascending: true })
     ]);
@@ -106,7 +108,7 @@ async function loadData() {
     state.events = evRes.data || [];
     state.internalOutflows = outRes.data || [];
   } catch (err) {
-    console.error('Lỗi tải dữ liệu:', err);
+    console.error('Lỗi tải dữ liệu Supabase:', err);
   }
   applyLanguage();
 }
@@ -131,7 +133,6 @@ function render() {
   const opening = Number(state.settings.current_balance || 0);
   const closing = opening + totalIn - totalOut;
 
-  // Cập nhật tiêu đề & KPI theo ngôn ngữ hiện tại
   document.getElementById('pageTitle').textContent = state.mode === '7d' ? t('page_title_7d') : t('page_title_30d');
   document.getElementById('chartTitle').textContent = state.mode === '7d' ? t('chart_title_7d') : t('chart_title_30d');
 
@@ -275,6 +276,7 @@ window.deleteOutflow = async (id) => {
 document.getElementById('langSelect')?.addEventListener('change', (e) => {
   currentLang = e.target.value;
   localStorage.setItem('fs_lang', currentLang);
+  localStorage.setItem('arsmart_lang', currentLang);
   applyLanguage();
 });
 
